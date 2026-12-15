@@ -581,4 +581,171 @@ def format_ntfy_chunks(
     else:
         title = f"No matches ({ts})"
 
-    lines: list
+    lines: list[str] = [
+        f"IMAX Sydney — Dune: Part Three ({now_syd.strftime('%a %d %b, %H:%M %Z')})"
+    ]
+
+    if blocked_count:
+        lines.append(
+            f"Note: Seat map blocked on {blocked_count}/{open_sessions_count} open sessions (manual check needed)."
+        )
+
+    if matches_by_sid:
+        lines.append("")
+        lines.append("MATCHING FULL RECLINER PAIRS (K/L/M 13-19):")
+        for s in sorted(sessions, key=lambda x: (x["date"], x["sort_time"])):
+            pairs = matches_by_sid.get(s["id"])
+            if not pairs:
+                continue
+            tag = " *NEW*" if s["id"] in new_matches_by_sid else ""
+            lines.append(f"- {format_short_date(s['date'])} {s['time']}: {', '.join(pairs)}{tag}")
+            lines.append(f"  {s['booking_url']}")
+
+    lines.append("")
+    if not sessions:
+        lines.append("SESSIONS: None detected.")
+    else:
+        lines.append(f"ALL SESSIONS ({len(sessions)} total) — time(seats left)[K/L/M 13-19]:")
+        by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for s in sessions:
+            by_date[s["date"]].append(s)
+
+        for d in sorted(by_date.keys()):
+            tokens: list[str] = []
+            for s in sorted(by_date[d], key=lambda x: x["sort_time"]):
+                marker = "*NEW*" if s["id"] in new_session_ids else ""
+                sa = s.get("seats_available")
+                if s.get("sold_out"):
+                    cnt = "SOLD"
+                elif sa is not None:
+                    cnt = str(sa)
+                else:
+                    cnt = "?"
+
+                r = seat_results.get(s["id"], {})
+                open_ids = r.get("open_target_seats") or []
+                seat_tag = f"[{','.join(open_ids)}]" if open_ids else ""
+                tokens.append(f"{s['time']}({cnt}){seat_tag}{marker}")
+
+            lines.append(f"{format_short_date(d)}: {', '.join(tokens)}")
+
+    return title, split_into_ntfy_chunks(lines)
+
+
+def send_ntfy_chunks(topic: str, base_title: str, chunks: list[str], click_url: str) -> None:
+    """Always send silent notifications using Priority: min (level 1)."""
+    url = f"https://ntfy.sh/{topic.strip()}"
+    total = len(chunks)
+    for idx, body in enumerate(chunks, start=1):
+        title = f"{base_title} [{idx}/{total}]" if total > 1 else base_title
+        headers = {
+            "Title": title,
+            "Priority": "min",
+            "Tags": "clapper",
+            "Click": click_url,
+            "Content-Type": "text/plain; charset=utf-8",
+        }
+        resp = requests.post(url, data=body.encode("utf-8"), headers=headers, timeout=20)
+        resp.raise_for_status()
+        if idx < total:
+            time.sleep(1.0)
+
+
+def main() -> int:
+    now_syd = datetime.now(SYDNEY_TZ)
+    if now_syd.date() > CUTOFF_DATE:
+        print(f"Past cutoff date ({CUTOFF_DATE}); exiting cleanly.")
+        return 0
+
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if not topic:
+        print("ERROR: NTFY_TOPIC environment variable is not set.", file=sys.stderr)
+        return 1
+
+    old_state = load_state()
+    debug: dict[str, Any] = {
+        "run_sydney_time": now_syd.isoformat(),
+        "cinema_id": CINEMA_ID,
+    }
+
+    sessions = fetch_sessions_http(now_syd.date(), debug)
+    seat_results: dict[str, dict[str, Any]] = {}
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            user_agent=HTTP_HEADERS["User-Agent"],
+            locale="en-AU",
+            timezone_id="Australia/Sydney",
+            viewport={"width": 1366, "height": 900},
+        )
+        page = context.new_page()
+
+        if not sessions:
+            sessions = fetch_sessions_playwright(page, now_syd.date(), debug)
+
+        debug["sessions_found_count"] = len(sessions)
+
+        for s in sorted(sessions, key=lambda x: (x["date"], x["sort_time"])):
+            if s.get("sold_out"):
+                seat_results[s["id"]] = {"status": "skipped_sold_out", "open_target_seats": [], "pairs": []}
+                continue
+            seat_results[s["id"]] = inspect_session_seats(page, s)
+
+        browser.close()
+
+    debug["seat_checks"] = seat_results
+    DEBUG_FILE.write_text(json.dumps(debug, indent=2) + "\n", encoding="utf-8")
+
+    known_sessions = old_state.get("known_sessions", {})
+    known_matches = old_state.get("known_matches", {})
+
+    current_sessions_map = {
+        s["id"]: {
+            "date": s["date"],
+            "time": s["time"],
+            "title": s["title"],
+            "seats_available": s.get("seats_available"),
+            "booking_url": s["booking_url"],
+        }
+        for s in sessions
+    }
+
+    new_session_ids = set(current_sessions_map.keys()) - set(known_sessions.keys())
+
+    matches_by_sid = {sid: r["pairs"] for sid, r in seat_results.items() if r.get("pairs")}
+    new_matches_by_sid: dict[str, list[str]] = {}
+    for sid, pairs in matches_by_sid.items():
+        prev_pairs = set(known_matches.get(sid, []))
+        diff_pairs = [pair for pair in pairs if pair not in prev_pairs]
+        if diff_pairs:
+            new_matches_by_sid[sid] = diff_pairs
+
+    new_state = {
+        "known_sessions": {**known_sessions, **current_sessions_map},
+        "known_matches": matches_by_sid,
+    }
+    state_changed = save_state_if_changed(old_state, new_state)
+    print(f"Sessions: {len(sessions)} | New: {len(new_session_ids)} | State changed: {state_changed}")
+
+    title, chunks = format_ntfy_chunks(
+        now_syd=now_syd,
+        sessions=sessions,
+        new_session_ids=new_session_ids,
+        seat_results=seat_results,
+        new_matches_by_sid=new_matches_by_sid,
+    )
+
+    default_url = f"https://www.eventcinemas.com.au/movie/dune-part-three#date={max(now_syd.date(), RELEASE_DATE).isoformat()}&cinemas={CINEMA_ID}"
+    click_url = default_url
+    if matches_by_sid:
+        first_match_sid = next(iter(matches_by_sid))
+        click_url = current_sessions_map.get(first_match_sid, {}).get("booking_url", default_url)
+
+    send_ntfy_chunks(topic, title, chunks, click_url)
+    print(f"Sent {len(chunks)} silent ntfy chunk(s): {title}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
