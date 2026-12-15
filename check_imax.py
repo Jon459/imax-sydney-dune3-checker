@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Hourly Event Cinemas IMAX Sydney (cinemaId=96) monitor for Dune: Part Three.
-Checks upcoming dates, parses multiple Event Cinemas GetSessions JSON layouts,
-inspects Vista seat maps for K/L/M 13-19 Full Recliners, and sends silent ntfy alerts.
+Checks upcoming dates, formats every timeslot compactly with seats left and
+open K/L/M 13-19 Full Recliners, splits messages cleanly across ntfy's 4 KB
+limit without truncation, and sends all notifications silently (Priority: min).
 """
 
 from __future__ import annotations
@@ -30,6 +31,9 @@ GET_SESSIONS_BASE = "https://www.eventcinemas.com.au/Cinemas/GetSessions"
 STATE_FILE = Path("state.json")
 DEBUG_FILE = Path("debug_snapshot.json")
 SYDNEY_TZ = ZoneInfo("Australia/Sydney")
+
+# Keep each chunk comfortably below ntfy's 4,096-byte inline message limit
+MAX_NTFY_BYTES = 3600
 
 TARGET_ROWS = {"K", "L", "M"}
 TARGET_SEAT_MIN = 13
@@ -94,19 +98,47 @@ def save_state_if_changed(old_state: dict[str, Any], new_state: dict[str, Any]) 
     return True
 
 
-def parse_session_datetime(raw: str, fallback_date: str = "") -> tuple[str, str]:
+def parse_session_datetime(raw: str, fallback_date: str = "") -> tuple[str, str, str]:
+    """
+    Convert timestamp string into (YYYY-MM-DD, compact_12h_label, 24h_sort_key).
+    Example: ('2026-12-16', '2:30pm', '14:30')
+    """
     cleaned = raw.replace("Z", "+00:00")
     try:
         dt = datetime.fromisoformat(cleaned)
-        return dt.strftime("%Y-%m-%d"), dt.strftime("%I:%M %p").lstrip("0")
+        label = dt.strftime("%I:%M%p").lstrip("0").lower()
+        return dt.strftime("%Y-%m-%d"), label, dt.strftime("%H:%M")
     except ValueError:
         pass
+
     m_date = re.search(r"(\d{4}-\d{2}-\d{2})", raw)
-    m_time = re.search(r"(\d{1,2}:\d{2}(?:\s*[APap][Mm])?)", raw)
-    return (
-        m_date.group(1) if m_date else (fallback_date or "Unknown-Date"),
-        m_time.group(1).upper() if m_time else raw,
-    )
+    d_str = m_date.group(1) if m_date else (fallback_date or "Unknown-Date")
+
+    m_time = re.search(r"(\d{1,2}):(\d{2})(?:\s*([APap][Mm]))?", raw)
+    if m_time:
+        hh = int(m_time.group(1))
+        mm = int(m_time.group(2))
+        ampm = (m_time.group(3) or "").lower()
+        if ampm == "pm" and hh < 12:
+            hh24 = hh + 12
+        elif ampm == "am" and hh == 12:
+            hh24 = 0
+        else:
+            hh24 = hh
+        suffix = ampm if ampm else ("pm" if hh24 >= 12 else "am")
+        hh12 = hh24 % 12 or 12
+        return d_str, f"{hh12}:{mm:02d}{suffix}", f"{hh24:02d}:{mm:02d}"
+
+    return d_str, raw, raw
+
+
+def format_short_date(iso_date: str) -> str:
+    """Convert '2026-12-16' -> 'Wed 16 Dec' for compact display."""
+    try:
+        dt = date.fromisoformat(iso_date)
+        return dt.strftime("%a %d %b").replace(" 0", " ")
+    except ValueError:
+        return iso_date
 
 
 def build_booking_url(session_obj: dict[str, Any], sid: str, date_str: str) -> str:
@@ -133,7 +165,7 @@ def normalize_session(s: dict[str, Any], title: str, fallback_date: str) -> dict
     if not start_raw:
         return None
 
-    dt_iso_date, time_label = parse_session_datetime(start_raw, fallback_date=fallback_date)
+    dt_iso_date, time_label, sort_time = parse_session_datetime(start_raw, fallback_date=fallback_date)
 
     seats_avail = None
     for key in (
@@ -150,13 +182,14 @@ def normalize_session(s: dict[str, Any], title: str, fallback_date: str) -> dict
 
     sold_out = bool(s.get("IsSoldOut") or s.get("SoldOut") or (seats_avail == 0))
     if not sid:
-        sid = f"{dt_iso_date}_{time_label}_{title}"
+        sid = f"{dt_iso_date}_{sort_time}_{title}"
 
     return {
         "id": sid,
         "title": title,
         "date": dt_iso_date,
         "time": time_label,
+        "sort_time": sort_time,
         "start_raw": start_raw,
         "seats_available": seats_avail,
         "sold_out": sold_out,
@@ -167,13 +200,7 @@ def normalize_session(s: dict[str, Any], title: str, fallback_date: str) -> dict
 def extract_sessions_from_payload(
     payload: Any, fallback_date: str = ""
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """
-    Parse Event Cinemas GetSessions JSON across multiple possible layouts:
-      1. Data.Movies[].Sessions[]
-      2. Data.Movies[].CinemaModels[].Sessions[] (or Cinemas[].Sessions[])
-      3. Data.Cinemas[].Movies[].Sessions[]
-      4. Flat Data.Movies[] + Data.Sessions[] joined by MovieId/FilmId
-    """
+    """Parse Event Cinemas GetSessions JSON across nested or flat layouts."""
     sessions: list[dict[str, Any]] = []
     seen_titles: list[str] = []
     if not isinstance(payload, dict):
@@ -200,14 +227,12 @@ def extract_sessions_from_payload(
             if val is not None and str(val).strip():
                 target_movie_ids[str(val).strip()] = title
 
-        # Layout 1: direct Sessions list
         for s in movie.get("Sessions") or movie.get("sessions") or []:
             if isinstance(s, dict):
                 norm = normalize_session(s, title, fallback_date)
                 if norm:
                     sessions.append(norm)
 
-        # Layout 2: nested CinemaModels / Cinemas inside each movie
         for nested_key in ("CinemaModels", "Cinemas", "cinemas", "CinemaSessions"):
             for cm in movie.get(nested_key) or []:
                 if not isinstance(cm, dict):
@@ -222,14 +247,12 @@ def extract_sessions_from_payload(
         if isinstance(movie, dict):
             process_movie_obj(movie)
 
-    # Layout 3: Movies nested under Data.Cinemas[]
     for cinema in cinemas:
         if isinstance(cinema, dict):
             for movie in cinema.get("Movies") or cinema.get("movies") or []:
                 if isinstance(movie, dict):
                     process_movie_obj(movie)
 
-    # Layout 4: Flat Data.Sessions[] joined via MovieId / FilmId
     for s in flat_sessions:
         if not isinstance(s, dict):
             continue
@@ -244,7 +267,6 @@ def extract_sessions_from_payload(
 
 
 def fetch_sessions_http(start_date: date, debug: dict[str, Any]) -> list[dict[str, Any]]:
-    """Query GetSessions across a rolling date range."""
     dedup: dict[str, dict[str, Any]] = {}
     http_trace: list[dict[str, Any]] = []
     all_titles: set[str] = set()
@@ -268,7 +290,6 @@ def fetch_sessions_http(start_date: date, debug: dict[str, Any]) -> list[dict[st
                         dedup[s["id"]] = s
                     entry["matched_sessions"] = len(found)
 
-                    # Save compact schema sample for release date (or first non-empty payload)
                     if not saved_sample and (d_str == RELEASE_DATE.isoformat() or offset == 1):
                         saved_sample = True
                         if isinstance(payload, dict):
@@ -298,7 +319,6 @@ def fetch_sessions_http(start_date: date, debug: dict[str, Any]) -> list[dict[st
 
 
 def fetch_sessions_playwright(page: Any, start_date: date, debug: dict[str, Any]) -> list[dict[str, Any]]:
-    """Fallback: load movie page in Chromium on opening date and intercept GetSessions JSON."""
     captured_payloads: list[tuple[str, dict[str, Any]]] = []
     intercepted_urls: list[str] = []
 
@@ -332,7 +352,7 @@ def fetch_sessions_playwright(page: Any, start_date: date, debug: dict[str, Any]
 
     dedup: dict[str, dict[str, Any]] = {}
     pw_titles: set[str] = set()
-    for idx, (url, payload) in enumerate(captured_payloads):
+    for idx, (_, payload) in enumerate(captured_payloads):
         if idx == 0 and "playwright_raw_preview" not in debug:
             debug["playwright_raw_preview"] = json.dumps(payload)[:2500]
         found, titles = extract_sessions_from_payload(payload, fallback_date=target_date_str)
@@ -365,10 +385,6 @@ def is_full_recliner(area_desc: str, area_code: str, seat_obj: dict[str, Any]) -
 
 
 def parse_vista_seat_layout(payload: dict[str, Any]) -> tuple[list[str], list[str], bool]:
-    """
-    Parse Vista Connect SeatLayoutData.
-    Returns (open_target_seat_ids, adjacent_pairs, found_layout_schema).
-    """
     layout = payload.get("SeatLayoutData")
     if not isinstance(layout, dict):
         data = payload.get("Data")
@@ -509,15 +525,47 @@ def inspect_session_seats(page: Any, session: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def format_ntfy_message(
+def split_into_ntfy_chunks(lines: list[str], max_bytes: int = MAX_NTFY_BYTES) -> list[str]:
+    """Split lines into UTF-8 byte-bounded chunks without dropping or truncating content."""
+    chunks: list[str] = []
+    current: list[str] = []
+    current_bytes = 0
+
+    for line in lines:
+        line_bytes = len((line + "\n").encode("utf-8"))
+        # Safety guard if any single line ever exceeds max_bytes
+        if line_bytes > max_bytes:
+            if current:
+                chunks.append("\n".join(current))
+                current, current_bytes = [], 0
+            encoded = line.encode("utf-8")
+            for start in range(0, len(encoded), max_bytes):
+                chunks.append(encoded[start : start + max_bytes].decode("utf-8", errors="ignore"))
+            continue
+
+        if current and current_bytes + line_bytes > max_bytes:
+            chunks.append("\n".join(current))
+            current = [line]
+            current_bytes = line_bytes
+        else:
+            current.append(line)
+            current_bytes += line_bytes
+
+    if current:
+        chunks.append("\n".join(current))
+    return chunks or ["(Empty report)"]
+
+
+def format_ntfy_chunks(
     now_syd: datetime,
     sessions: list[dict[str, Any]],
     new_session_ids: set[str],
     seat_results: dict[str, dict[str, Any]],
     new_matches_by_sid: dict[str, list[str]],
-) -> tuple[str, str]:
+) -> tuple[str, list[str]]:
     ts = now_syd.strftime("%H:%M %Z")
     matches_by_sid = {sid: r["pairs"] for sid, r in seat_results.items() if r.get("pairs")}
+    open_sessions_count = sum(1 for s in sessions if not s.get("sold_out"))
     blocked_count = sum(1 for r in seat_results.values() if r.get("status") == "blocked")
 
     if new_session_ids and new_matches_by_sid:
@@ -533,160 +581,4 @@ def format_ntfy_message(
     else:
         title = f"No matches ({ts})"
 
-    lines: list[str] = [f"IMAX Sydney — Dune: Part Three ({now_syd.strftime('%a %d %b %Y, %H:%M %Z')})"]
-
-    if matches_by_sid:
-        lines.append("")
-        lines.append("MATCHING FULL RECLINER PAIRS (K/L/M 13-19):")
-        for s in sorted(sessions, key=lambda x: (x["date"], x["time"])):
-            pairs = matches_by_sid.get(s["id"])
-            if not pairs:
-                continue
-            tag = " [NEW MATCH]" if s["id"] in new_matches_by_sid else ""
-            lines.append(f"- {s['date']} {s['time']}: {', '.join(pairs)}{tag}")
-            lines.append(f"  Book: {s['booking_url']}")
-
-    lines.append("")
-    if not sessions:
-        lines.append("ALL LISTED IMAX SYDNEY SESSIONS: None detected.")
-    else:
-        lines.append("ALL LISTED IMAX SYDNEY SESSIONS (seats left & open K/L/M 13-19):")
-        by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for s in sessions:
-            by_date[s["date"]].append(s)
-        for d in sorted(by_date.keys()):
-            lines.append(f"{d}:")
-            for s in sorted(by_date[d], key=lambda x: x["time"]):
-                marker = " [NEW]" if s["id"] in new_session_ids else ""
-                sa = s.get("seats_available")
-                count_str = "Sold Out" if s.get("sold_out") else (f"{sa} left" if sa is not None else "? left")
-                r = seat_results.get(s["id"], {})
-                if s.get("sold_out"):
-                    seat_str = ""
-                elif r.get("status") == "ok":
-                    open_ids = r.get("open_target_seats") or []
-                    seat_str = f" | Open K/L/M 13-19: {', '.join(open_ids) if open_ids else 'none'}"
-                elif r.get("status") == "blocked":
-                    seat_str = " | Seat map blocked"
-                else:
-                    seat_str = ""
-                lines.append(f"  - {s['time']}{marker} ({count_str}){seat_str}")
-
-    body = "\n".join(lines)
-    if len(body.encode("utf-8")) > 3900:
-        body = body[:3600] + "\n...\n(Truncated to fit ntfy 4KB limit; check GitHub Actions artifact.)"
-    return title, body
-
-
-def send_ntfy(topic: str, title: str, body: str, click_url: str) -> None:
-    """Always send silent notifications using Priority: min (level 1)."""
-    url = f"https://ntfy.sh/{topic.strip()}"
-    headers = {
-        "Title": title,
-        "Priority": "min",
-        "Tags": "clapper",
-        "Click": click_url,
-        "Content-Type": "text/plain; charset=utf-8",
-    }
-    resp = requests.post(url, data=body.encode("utf-8"), headers=headers, timeout=20)
-    resp.raise_for_status()
-
-
-def main() -> int:
-    now_syd = datetime.now(SYDNEY_TZ)
-    if now_syd.date() > CUTOFF_DATE:
-        print(f"Past cutoff date ({CUTOFF_DATE}); exiting cleanly.")
-        return 0
-
-    topic = os.environ.get("NTFY_TOPIC", "").strip()
-    if not topic:
-        print("ERROR: NTFY_TOPIC environment variable is not set.", file=sys.stderr)
-        return 1
-
-    old_state = load_state()
-    debug: dict[str, Any] = {
-        "run_sydney_time": now_syd.isoformat(),
-        "cinema_id": CINEMA_ID,
-    }
-
-    sessions = fetch_sessions_http(now_syd.date(), debug)
-    seat_results: dict[str, dict[str, Any]] = {}
-
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            user_agent=HTTP_HEADERS["User-Agent"],
-            locale="en-AU",
-            timezone_id="Australia/Sydney",
-            viewport={"width": 1366, "height": 900},
-        )
-        page = context.new_page()
-
-        if not sessions:
-            sessions = fetch_sessions_playwright(page, now_syd.date(), debug)
-
-        debug["sessions_found_count"] = len(sessions)
-
-        for s in sorted(sessions, key=lambda x: (x["date"], x["time"])):
-            if s.get("sold_out"):
-                seat_results[s["id"]] = {"status": "skipped_sold_out", "open_target_seats": [], "pairs": []}
-                continue
-            seat_results[s["id"]] = inspect_session_seats(page, s)
-
-        browser.close()
-
-    debug["seat_checks"] = seat_results
-    DEBUG_FILE.write_text(json.dumps(debug, indent=2) + "\n", encoding="utf-8")
-
-    known_sessions = old_state.get("known_sessions", {})
-    known_matches = old_state.get("known_matches", {})
-
-    current_sessions_map = {
-        s["id"]: {
-            "date": s["date"],
-            "time": s["time"],
-            "title": s["title"],
-            "seats_available": s.get("seats_available"),
-            "booking_url": s["booking_url"],
-        }
-        for s in sessions
-    }
-
-    new_session_ids = set(current_sessions_map.keys()) - set(known_sessions.keys())
-
-    matches_by_sid = {sid: r["pairs"] for sid, r in seat_results.items() if r.get("pairs")}
-    new_matches_by_sid: dict[str, list[str]] = {}
-    for sid, pairs in matches_by_sid.items():
-        prev_pairs = set(known_matches.get(sid, []))
-        diff_pairs = [pair for pair in pairs if pair not in prev_pairs]
-        if diff_pairs:
-            new_matches_by_sid[sid] = diff_pairs
-
-    new_state = {
-        "known_sessions": {**known_sessions, **current_sessions_map},
-        "known_matches": matches_by_sid,
-    }
-    state_changed = save_state_if_changed(old_state, new_state)
-    print(f"Sessions: {len(sessions)} | New: {len(new_session_ids)} | State changed: {state_changed}")
-
-    title, body = format_ntfy_message(
-        now_syd=now_syd,
-        sessions=sessions,
-        new_session_ids=new_session_ids,
-        seat_results=seat_results,
-        new_matches_by_sid=new_matches_by_sid,
-    )
-
-    default_url = f"https://www.eventcinemas.com.au/movie/dune-part-three#date={max(now_syd.date(), RELEASE_DATE).isoformat()}&cinemas={CINEMA_ID}"
-    click_url = default_url
-    if matches_by_sid:
-        first_match_sid = next(iter(matches_by_sid))
-        click_url = current_sessions_map.get(first_match_sid, {}).get("booking_url", default_url)
-
-    send_ntfy(topic, title, body, click_url)
-    print(f"Sent silent ntfy alert: {title}")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+    lines: list
