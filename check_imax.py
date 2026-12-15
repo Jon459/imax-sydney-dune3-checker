@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Hourly Event Cinemas IMAX Sydney (cinemaId=96) monitor for Dune: Part Three.
-Checks upcoming dates, formats every timeslot compactly with seats left and
-open K/L/M 13-19 Full Recliners, splits messages cleanly across ntfy's 4 KB
-limit without truncation, and sends all notifications silently (Priority: min).
+Scans upcoming dates, checks Vista seat maps for K/L/M 13-19 Full Recliners,
+and sends silent ntfy.sh notifications showing only newly identified sessions
+(plus optional matching Full Recliner pair alerts).
 """
 
 from __future__ import annotations
@@ -24,13 +24,17 @@ from playwright.sync_api import sync_playwright
 
 # --- Configuration ---
 CINEMA_ID = "96"
-DAYS_AHEAD = 70
+DAYS_AHEAD = 60
 RELEASE_DATE = date(2026, 12, 16)
 CUTOFF_DATE = date(2027, 1, 31)
 GET_SESSIONS_BASE = "https://www.eventcinemas.com.au/Cinemas/GetSessions"
 STATE_FILE = Path("state.json")
 DEBUG_FILE = Path("debug_snapshot.json")
 SYDNEY_TZ = ZoneInfo("Australia/Sydney")
+
+# Notification behaviour toggles
+SEND_HEARTBEAT_WHEN_NO_NEW = True   # Set False to skip alerts when nothing new is found
+INCLUDE_SEAT_MATCHES = True         # Set False to hide K/L/M 13-19 seat-pair alerts
 
 # Keep each chunk comfortably below ntfy's 4,096-byte inline message limit
 MAX_NTFY_BYTES = 3600
@@ -99,10 +103,7 @@ def save_state_if_changed(old_state: dict[str, Any], new_state: dict[str, Any]) 
 
 
 def parse_session_datetime(raw: str, fallback_date: str = "") -> tuple[str, str, str]:
-    """
-    Convert timestamp string into (YYYY-MM-DD, compact_12h_label, 24h_sort_key).
-    Example: ('2026-12-16', '2:30pm', '14:30')
-    """
+    """Convert timestamp string into (YYYY-MM-DD, compact_12h_label, 24h_sort_key)."""
     cleaned = raw.replace("Z", "+00:00")
     try:
         dt = datetime.fromisoformat(cleaned)
@@ -533,7 +534,6 @@ def split_into_ntfy_chunks(lines: list[str], max_bytes: int = MAX_NTFY_BYTES) ->
 
     for line in lines:
         line_bytes = len((line + "\n").encode("utf-8"))
-        # Safety guard if any single line ever exceeds max_bytes
         if line_bytes > max_bytes:
             if current:
                 chunks.append("\n".join(current))
@@ -564,31 +564,55 @@ def format_ntfy_chunks(
     new_matches_by_sid: dict[str, list[str]],
 ) -> tuple[str, list[str]]:
     ts = now_syd.strftime("%H:%M %Z")
-    matches_by_sid = {sid: r["pairs"] for sid, r in seat_results.items() if r.get("pairs")}
-    open_sessions_count = sum(1 for s in sessions if not s.get("sold_out"))
-    blocked_count = sum(1 for r in seat_results.values() if r.get("status") == "blocked")
+    new_sessions = sorted(
+        [s for s in sessions if s["id"] in new_session_ids],
+        key=lambda x: (x["date"], x["sort_time"]),
+    )
+    matches_by_sid = (
+        {sid: r["pairs"] for sid, r in seat_results.items() if r.get("pairs")}
+        if INCLUDE_SEAT_MATCHES
+        else {}
+    )
+    active_new_matches = new_matches_by_sid if INCLUDE_SEAT_MATCHES else {}
 
-    if new_session_ids and new_matches_by_sid:
-        title = f"NEW TIMESLOT + SEATS FOUND ({ts})"
-    elif new_matches_by_sid:
+    if new_sessions and active_new_matches:
+        title = f"NEW SESSIONS ({len(new_sessions)}) + SEATS ({ts})"
+    elif new_sessions:
+        title = f"NEW SESSIONS ({len(new_sessions)}) ({ts})"
+    elif active_new_matches:
         title = f"SEATS FOUND ({ts})"
-    elif new_session_ids:
-        title = f"NEW TIMESLOT ({ts})"
-    elif blocked_count:
-        title = f"SEAT MAP BLOCKED ({ts})"
     elif matches_by_sid:
         title = f"SEATS STILL OPEN ({ts})"
     else:
-        title = f"No matches ({ts})"
+        title = f"No new sessions ({ts})"
 
     lines: list[str] = [
         f"IMAX Sydney — Dune: Part Three ({now_syd.strftime('%a %d %b, %H:%M %Z')})"
     ]
 
-    if blocked_count:
-        lines.append(
-            f"Note: Seat map blocked on {blocked_count}/{open_sessions_count} open sessions (manual check needed)."
-        )
+    if new_sessions:
+        lines.append("")
+        lines.append(f"NEW SESSIONS IDENTIFIED ({len(new_sessions)}):")
+        by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for s in new_sessions:
+            by_date[s["date"]].append(s)
+
+        for d in sorted(by_date.keys()):
+            lines.append(f"{format_short_date(d)}:")
+            for s in by_date[d]:
+                sa = s.get("seats_available")
+                cnt = "SOLD OUT" if s.get("sold_out") else (f"{sa} left" if sa is not None else "? left")
+                r = seat_results.get(s["id"], {})
+                open_ids = r.get("open_target_seats") or []
+                seat_tag = f" | Open K/L/M 13-19: {', '.join(open_ids)}" if open_ids else ""
+                lines.append(f"  - {s['time']} ({cnt}){seat_tag}")
+                lines.append(f"    {s['booking_url']}")
+    else:
+        lines.append("")
+        if sessions:
+            lines.append(f"No new sessions identified. (Tracking {len(sessions)} existing sessions.)")
+        else:
+            lines.append("No new sessions identified. (0 sessions currently detected.)")
 
     if matches_by_sid:
         lines.append("")
@@ -597,37 +621,9 @@ def format_ntfy_chunks(
             pairs = matches_by_sid.get(s["id"])
             if not pairs:
                 continue
-            tag = " *NEW*" if s["id"] in new_matches_by_sid else ""
+            tag = " *NEW*" if s["id"] in active_new_matches else ""
             lines.append(f"- {format_short_date(s['date'])} {s['time']}: {', '.join(pairs)}{tag}")
             lines.append(f"  {s['booking_url']}")
-
-    lines.append("")
-    if not sessions:
-        lines.append("SESSIONS: None detected.")
-    else:
-        lines.append(f"ALL SESSIONS ({len(sessions)} total) — time(seats left)[K/L/M 13-19]:")
-        by_date: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for s in sessions:
-            by_date[s["date"]].append(s)
-
-        for d in sorted(by_date.keys()):
-            tokens: list[str] = []
-            for s in sorted(by_date[d], key=lambda x: x["sort_time"]):
-                marker = "*NEW*" if s["id"] in new_session_ids else ""
-                sa = s.get("seats_available")
-                if s.get("sold_out"):
-                    cnt = "SOLD"
-                elif sa is not None:
-                    cnt = str(sa)
-                else:
-                    cnt = "?"
-
-                r = seat_results.get(s["id"], {})
-                open_ids = r.get("open_target_seats") or []
-                seat_tag = f"[{','.join(open_ids)}]" if open_ids else ""
-                tokens.append(f"{s['time']}({cnt}){seat_tag}{marker}")
-
-            lines.append(f"{format_short_date(d)}: {', '.join(tokens)}")
 
     return title, split_into_ntfy_chunks(lines)
 
@@ -728,6 +724,11 @@ def main() -> int:
     state_changed = save_state_if_changed(old_state, new_state)
     print(f"Sessions: {len(sessions)} | New: {len(new_session_ids)} | State changed: {state_changed}")
 
+    has_actionable_seat_match = INCLUDE_SEAT_MATCHES and bool(new_matches_by_sid)
+    if not SEND_HEARTBEAT_WHEN_NO_NEW and not new_session_ids and not has_actionable_seat_match:
+        print("No new sessions or matches; skipping notification per SEND_HEARTBEAT_WHEN_NO_NEW=False.")
+        return 0
+
     title, chunks = format_ntfy_chunks(
         now_syd=now_syd,
         sessions=sessions,
@@ -738,7 +739,13 @@ def main() -> int:
 
     default_url = f"https://www.eventcinemas.com.au/movie/dune-part-three#date={max(now_syd.date(), RELEASE_DATE).isoformat()}&cinemas={CINEMA_ID}"
     click_url = default_url
-    if matches_by_sid:
+    if new_session_ids:
+        first_new = sorted(
+            [s for s in sessions if s["id"] in new_session_ids],
+            key=lambda x: (x["date"], x["sort_time"]),
+        )[0]
+        click_url = first_new.get("booking_url", default_url)
+    elif INCLUDE_SEAT_MATCHES and matches_by_sid:
         first_match_sid = next(iter(matches_by_sid))
         click_url = current_sessions_map.get(first_match_sid, {}).get("booking_url", default_url)
 
