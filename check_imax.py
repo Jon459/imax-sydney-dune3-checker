@@ -636,7 +636,7 @@ def send_ntfy_chunks(topic: str, base_title: str, chunks: list[str], click_url: 
         title = f"{base_title} [{idx}/{total}]" if total > 1 else base_title
         headers = {
             "Title": title,
-            "Priority": "min",
+            "Priority": "default",
             "Tags": "clapper",
             "Click": click_url,
             "Content-Type": "text/plain; charset=utf-8",
