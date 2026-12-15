@@ -1,0 +1,58 @@
+name: IMAX Sydney Dune Part 3 Hourly Check
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: imax-sydney-dune3-checker
+  cancel-in-progress: false
+
+jobs:
+  check-imax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        run: playwright install --with-deps chromium
+
+      - name: Run IMAX seat and session checker
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python check_imax.py
+
+      - name: Upload sanitized diagnostic snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-snapshot
+          path: debug_snapshot.json
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Commit updated state.json if changed
+        run: |
+          if ! git diff --quiet state.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            git commit -m "Update IMAX Sydney Dune 3 session state [skip ci]"
+            git push
+          fi
