@@ -53,7 +53,7 @@
     "15660561": {
       "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660561",
       "date": "2026-12-16",
-      "seats_available": 45,
+      "seats_available": 44,
       "time": "11:00am",
       "title": "Dune: Part Three"
     },
@@ -67,7 +67,7 @@
     "15660563": {
       "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660563",
       "date": "2026-12-16",
-      "seats_available": 44,
+      "seats_available": 41,
       "time": "6:00pm",
       "title": "Dune: Part Three"
     },
@@ -158,7 +158,7 @@
     "15660576": {
       "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660576",
       "date": "2026-12-18",
-      "seats_available": 47,
+      "seats_available": 48,
       "time": "6:00pm",
       "title": "Dune: Part Three"
     },
@@ -466,7 +466,7 @@
     "15660620": {
       "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660620",
       "date": "2027-01-03",
-      "seats_available": 87,
+      "seats_available": 84,
       "time": "2:30pm",
       "title": "Dune: Part Three"
     },
@@ -512,6 +512,62 @@
       "time": "9:30pm",
       "title": "Dune: Part Three"
     },
+    "15660627": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660627",
+      "date": "2027-01-05",
+      "seats_available": 68,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15660628": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660628",
+      "date": "2027-01-05",
+      "seats_available": 64,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15660629": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660629",
+      "date": "2027-01-05",
+      "seats_available": 68,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15660630": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660630",
+      "date": "2027-01-05",
+      "seats_available": 75,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15660631": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660631",
+      "date": "2027-01-06",
+      "seats_available": 138,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15660632": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660632",
+      "date": "2027-01-06",
+      "seats_available": 132,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15660633": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660633",
+      "date": "2027-01-06",
+      "seats_available": 84,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15660634": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660634",
+      "date": "2027-01-06",
+      "seats_available": 135,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
     "15660635": {
       "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660635",
       "date": "2026-12-31",
@@ -529,7 +585,7 @@
     "15660637": {
       "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15660637",
       "date": "2026-12-17",
-      "seats_available": 62,
+      "seats_available": 61,
       "time": "7:30am",
       "title": "Dune: Part Three"
     },
@@ -568,10 +624,388 @@
       "time": "7:30am",
       "title": "Dune: Part Three"
     },
+    "15761500": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761500",
+      "date": "2027-01-07",
+      "seats_available": 206,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761501": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761501",
+      "date": "2027-01-07",
+      "seats_available": 136,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761502": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761502",
+      "date": "2027-01-07",
+      "seats_available": 184,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761503": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761503",
+      "date": "2027-01-07",
+      "seats_available": 207,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761504": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761504",
+      "date": "2027-01-08",
+      "seats_available": 194,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761505": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761505",
+      "date": "2027-01-08",
+      "seats_available": 134,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761506": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761506",
+      "date": "2027-01-08",
+      "seats_available": 190,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761507": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761507",
+      "date": "2027-01-08",
+      "seats_available": 208,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761508": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761508",
+      "date": "2027-01-09",
+      "seats_available": 153,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761509": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761509",
+      "date": "2027-01-09",
+      "seats_available": 137,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761510": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761510",
+      "date": "2027-01-09",
+      "seats_available": 192,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761511": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761511",
+      "date": "2027-01-10",
+      "seats_available": 215,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761512": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761512",
+      "date": "2027-01-10",
+      "seats_available": 163,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761513": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761513",
+      "date": "2027-01-10",
+      "seats_available": 143,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761514": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761514",
+      "date": "2027-01-10",
+      "seats_available": 160,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761515": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761515",
+      "date": "2027-01-11",
+      "seats_available": 262,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761516": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761516",
+      "date": "2027-01-11",
+      "seats_available": 251,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761517": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761517",
+      "date": "2027-01-11",
+      "seats_available": 183,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761518": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761518",
+      "date": "2027-01-11",
+      "seats_available": 255,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761519": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761519",
+      "date": "2027-01-12",
+      "seats_available": 152,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761520": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761520",
+      "date": "2027-01-12",
+      "seats_available": 74,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761521": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761521",
+      "date": "2027-01-12",
+      "seats_available": 160,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761522": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761522",
+      "date": "2027-01-12",
+      "seats_available": 172,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761523": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761523",
+      "date": "2027-01-13",
+      "seats_available": 283,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761524": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761524",
+      "date": "2027-01-13",
+      "seats_available": 265,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761525": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761525",
+      "date": "2027-01-13",
+      "seats_available": 191,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761526": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761526",
+      "date": "2027-01-13",
+      "seats_available": 271,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761527": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761527",
+      "date": "2027-01-14",
+      "seats_available": 281,
+      "time": "1:45pm",
+      "title": "Dune: Part Three"
+    },
+    "15761528": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761528",
+      "date": "2027-01-14",
+      "seats_available": 299,
+      "time": "10:15am",
+      "title": "Dune: Part Three"
+    },
+    "15761529": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761529",
+      "date": "2027-01-14",
+      "seats_available": 238,
+      "time": "9:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761530": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761530",
+      "date": "2027-01-15",
+      "seats_available": 217,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761531": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761531",
+      "date": "2027-01-15",
+      "seats_available": 169,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761532": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761532",
+      "date": "2027-01-15",
+      "seats_available": 271,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761533": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761533",
+      "date": "2027-01-15",
+      "seats_available": 291,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761534": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761534",
+      "date": "2027-01-16",
+      "seats_available": 227,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761535": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761535",
+      "date": "2027-01-16",
+      "seats_available": 187,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761536": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761536",
+      "date": "2027-01-16",
+      "seats_available": 180,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761537": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761537",
+      "date": "2027-01-16",
+      "seats_available": 198,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761538": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761538",
+      "date": "2027-01-17",
+      "seats_available": 198,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761539": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761539",
+      "date": "2027-01-17",
+      "seats_available": 185,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761540": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761540",
+      "date": "2027-01-17",
+      "seats_available": 190,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761541": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761541",
+      "date": "2027-01-17",
+      "seats_available": 267,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761542": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761542",
+      "date": "2027-01-18",
+      "seats_available": 283,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761543": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761543",
+      "date": "2027-01-18",
+      "seats_available": 205,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761544": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761544",
+      "date": "2027-01-18",
+      "seats_available": 284,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761545": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761545",
+      "date": "2027-01-18",
+      "seats_available": 295,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761546": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761546",
+      "date": "2027-01-19",
+      "seats_available": 223,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
+    "15761547": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761547",
+      "date": "2027-01-19",
+      "seats_available": 211,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761548": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761548",
+      "date": "2027-01-19",
+      "seats_available": 90,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761549": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761549",
+      "date": "2027-01-19",
+      "seats_available": 187,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761550": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761550",
+      "date": "2027-01-20",
+      "seats_available": 263,
+      "time": "9:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761551": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761551",
+      "date": "2027-01-20",
+      "seats_available": 199,
+      "time": "6:00pm",
+      "title": "Dune: Part Three"
+    },
+    "15761552": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761552",
+      "date": "2027-01-20",
+      "seats_available": 293,
+      "time": "2:30pm",
+      "title": "Dune: Part Three"
+    },
+    "15761553": {
+      "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15761553",
+      "date": "2027-01-20",
+      "seats_available": 309,
+      "time": "11:00am",
+      "title": "Dune: Part Three"
+    },
     "15814027": {
       "booking_url": "https://www.eventcinemas.com.au/orders/tickets#sessionId=15814027",
       "date": "2026-12-22",
-      "seats_available": 81,
+      "seats_available": 80,
       "time": "7:30am",
       "title": "Dune: Part Three"
     },
