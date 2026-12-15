@@ -24,7 +24,7 @@ from playwright.sync_api import sync_playwright
 
 # --- Configuration ---
 CINEMA_ID = "96"
-DAYS_AHEAD = 21
+DAYS_AHEAD = 70
 RELEASE_DATE = date(2026, 12, 16)
 CUTOFF_DATE = date(2027, 1, 31)
 GET_SESSIONS_BASE = "https://www.eventcinemas.com.au/Cinemas/GetSessions"
